@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 300" role="img" aria-label="겹쳐진 문서 그림">
+  <rect width="800" height="300" fill="#dfe8f2"/>
+  <rect x="300" y="50" width="200" height="200" rx="12" fill="#1f5fa8" opacity=".25" transform="rotate(-8 400 150)"/>
+  <rect x="300" y="50" width="200" height="200" rx="12" fill="#fff"/>
+  <path d="M335 100h130M335 135h130M335 170h90" stroke="#1f5fa8" stroke-width="10" stroke-linecap="round"/>
+</svg>
