@@ -50,6 +50,7 @@ content/posts/*.md → 프론트매터 분리 → 마크다운을 HTML로 변환
 ### 배포
 
 - `main`에 푸시하면 `.github/workflows/deploy.yml`이 테스트·빌드 후 GitHub Pages(`https://ghostrock-kor.github.io/my-blog/`)에 배포한다.
+- `.github/workflows/daily-stocks.yml`이 매일 07:00(KST, cron `0 22 * * *` UTC)에 매일주식(일반) 글을 만들어 커밋하고 `deploy.yml`을 실행한다. Actions 탭에서 수동 실행도 된다. 봇이 `main`에 커밋하므로 로컬 작업 전에 `git pull`한다.
 - 하위 경로 배포라서 `site.config.js`의 `basePath`는 `/my-blog/`다. 저장소 이름이나 배포 경로가 바뀌면 함께 바꾼다. 로컬 미리보기에서는 404 페이지의 홈 링크만 이 경로 때문에 맞지 않는다.
 
 ### 매일주식 자동 업데이트

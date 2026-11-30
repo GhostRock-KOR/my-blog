@@ -1,0 +1,50 @@
+# 매일 오전 7시(한국 시간)에 매일주식(일반) 글을 만들어 커밋하고 배포한다.
+# Actions 탭의 "Run workflow" 버튼으로 언제든 직접 실행할 수도 있다.
+name: Daily stock post
+
+on:
+  schedule:
+    - cron: '0 22 * * *' # UTC 22:00 = 한국 시간 다음 날 07:00 (GitHub 사정에 따라 몇 분~수십 분 늦을 수 있음)
+  workflow_dispatch:
+
+permissions:
+  contents: write # 새 글 커밋·푸시
+  actions: write  # 배포 워크플로 실행
+
+concurrency:
+  group: daily-stocks
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Generate post
+        run: node scripts/update-stocks.js
+
+      - name: Commit and push
+        id: commit
+        run: |
+          git add content/posts
+          if git diff --cached --quiet; then
+            echo "변경된 글이 없습니다."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "매일주식(일반) $(TZ=Asia/Seoul date +%Y-%m-%d) 자동 업데이트"
+          git push
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      # GITHUB_TOKEN으로 푸시하면 push 이벤트 워크플로가 실행되지 않으므로 배포를 직접 실행한다.
+      - name: Deploy
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --ref main
