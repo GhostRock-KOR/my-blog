@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
+const { updateStocks } = require('./update-stocks');
 
 const DIST = path.resolve(__dirname, '..', 'dist');
 const HOST = '127.0.0.1';
@@ -34,7 +35,56 @@ function sendNotFound(request, response, root) {
   else response.writeHead(404).end('Not Found');
 }
 
-function handleRequest(request, response, root) {
+function sendJson(response, status, body) {
+  response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  response.end(JSON.stringify(body));
+}
+
+// 다른 사이트가 브라우저를 통해 이 API를 호출하지 못하게 한다.
+// 사용자 정의 헤더가 있으면 교차 출처 요청은 사전 요청(preflight)에서 막히고, Origin도 직접 확인한다.
+function isTrustedUpdateRequest(request) {
+  if (request.headers['x-blog-update'] !== '1') return false;
+  // DNS 리바인딩을 막기 위해 Host가 로컬 주소인지도 확인한다.
+  if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(request.headers.host ?? '')) return false;
+  const origin = request.headers.origin;
+  return !origin || origin === `http://${request.headers.host}`;
+}
+
+let updating = null;
+
+// GET은 버튼을 보여줄지 판단하는 용도, POST는 매일주식 글을 만들고 다시 빌드한다.
+function handleUpdateApi(request, response, update) {
+  if (request.method === 'GET' || request.method === 'HEAD') {
+    sendJson(response, 200, { available: true, running: Boolean(updating) });
+    return;
+  }
+  if (request.method !== 'POST') {
+    response.writeHead(405, { Allow: 'GET, HEAD, POST' }).end();
+    return;
+  }
+  if (!isTrustedUpdateRequest(request)) {
+    sendJson(response, 403, { ok: false, error: '허용되지 않은 요청입니다.' });
+    return;
+  }
+
+  updating ??= update().finally(() => { updating = null; });
+  updating
+    .then((result) => sendJson(response, 200, {
+      ok: true,
+      created: result.created,
+      slug: result.slug,
+      url: `/posts/${encodeURIComponent(result.slug)}/`,
+      warnings: result.warnings,
+    }))
+    .catch((error) => sendJson(response, 500, { ok: false, error: error.message }));
+}
+
+function handleRequest(request, response, root, update) {
+  if (request.url.split(/[?#]/)[0] === '/api/update') {
+    handleUpdateApi(request, response, update);
+    return;
+  }
+
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     response.writeHead(405, { Allow: 'GET, HEAD' }).end();
     return;
@@ -82,8 +132,8 @@ function handleRequest(request, response, root) {
   sendFile(request, response, target);
 }
 
-function createServer(root = DIST) {
-  return http.createServer((request, response) => handleRequest(request, response, root));
+function createServer(root = DIST, update = updateStocks) {
+  return http.createServer((request, response) => handleRequest(request, response, root, update));
 }
 
 if (require.main === module) {

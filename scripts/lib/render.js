@@ -47,7 +47,7 @@ function renderPage({ site, templates, title, description, homeHref, styles, scr
 function linkedAssets(root) {
   return {
     styles: `<link rel="stylesheet" href="${root}css/style.css">`,
-    scripts: `<script src="${root}js/theme.js" defer></script>`,
+    scripts: `<script src="${root}js/theme.js" defer></script>\n  <script src="${root}js/update.js" defer></script>`,
   };
 }
 

@@ -89,7 +89,7 @@ function build(options = {}) {
 
     const assets = {
       css: fs.readFileSync(path.join(staticDir, 'css', 'style.css'), 'utf8'),
-      js: fs.readFileSync(path.join(staticDir, 'js', 'theme.js'), 'utf8'),
+      js: ['theme.js', 'update.js'].map((name) => fs.readFileSync(path.join(staticDir, 'js', name), 'utf8')).join('\n'),
     };
     writePage(tempDir, '404.html', renderNotFound(site, templates, assets));
 
