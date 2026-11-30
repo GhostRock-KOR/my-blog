@@ -18,7 +18,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```bash
 node scripts/build.js                  # content/를 읽어 dist/ 생성
 node scripts/serve.js                  # dist/를 127.0.0.1:4000에서 미리보기 (포트 변경: PORT=8080)
-node scripts/update-stocks.js          # 오늘 날짜의 매일주식 글을 생성(같은 날이면 갱신)하고 다시 빌드
+node scripts/update-stocks.js          # 매일주식(일반) 글 생성(같은 날이면 갱신) 후 다시 빌드
 node --test                            # 전체 테스트 실행
 node --test tests/markdown.test.js     # 단일 테스트 파일 실행
 node --test --test-name-pattern="표"   # 이름이 일치하는 테스트만 실행
@@ -49,8 +49,9 @@ content/posts/*.md → 프론트매터 분리 → 마크다운을 HTML로 변환
 
 ### 매일주식 자동 업데이트
 
-- `scripts/lib/stocks.js`(순수 함수)가 Yahoo Finance 일봉과 Google 뉴스 RSS를 파싱해 글을 만들고, `scripts/update-stocks.js`가 수집·저장·빌드를 맡는다. 파일명은 `매일주식-YYYY-MM-DD.md`(한국 시간 기준)다.
-- 헤더의 '업데이트' 버튼은 `serve.js`의 `/api/update`(POST)를 호출한다. 이 API는 로컬 미리보기 서버에만 있으므로 정적 호스팅에서는 버튼이 숨겨진다.
+- Yahoo Finance 일봉과 Google 뉴스 RSS로 글을 만든다. 제목은 `매일주식(일반) M월 D일`, 파일은 `매일주식-일반-YYYY-MM-DD.md`(한국 시간 기준)다. 하루에 글 하나이며, 같은 날 다시 실행하면 그날 글을 덮어쓴다.
+- 파싱과 글 생성은 `scripts/lib/stocks.js`(순수 함수), 네트워크·저장·빌드는 `scripts/update-stocks.js`가 맡는다.
+- 헤더의 '업데이트' 버튼은 `serve.js`의 `/api/update`(POST)로 백그라운드 작업을 시작하고 GET으로 상태를 확인한다. 빌드가 겹치지 않게 한 번에 한 작업만 실행한다. 이 API는 로컬 미리보기 서버에만 있으므로 정적 호스팅에서는 버튼이 숨겨진다.
 - API는 `X-Blog-Update: 1` 헤더, 로컬 Host, 같은 Origin을 모두 확인해 다른 사이트의 호출을 막는다.
 - 뉴스 제목은 외부 입력이므로 `escapeMarkdown`으로 마크다운 문법을 무력화해서 넣는다.
 

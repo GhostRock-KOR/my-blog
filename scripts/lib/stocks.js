@@ -126,7 +126,7 @@ function formatChange(percent) {
 // 수집한 데이터로 매일주식 글(프론트매터 포함)을 만든다.
 // entries: [{ stock, quote | null, news: [], quoteError?, newsError? }]
 function buildStockPost(entries, postDate) {
-  const title = `매일주식 (${koreanDate(postDate)})`;
+  const title = postTitle(postDate);
   const lines = [
     '---',
     `title: ${title}`,
@@ -167,8 +167,12 @@ function buildStockPost(entries, postDate) {
   return lines.join('\n');
 }
 
+function postTitle(postDate) {
+  return `매일주식(일반) ${koreanDate(postDate)}`;
+}
+
 function stockPostSlug(postDate) {
-  return `매일주식-${postDate}`;
+  return `매일주식-일반-${postDate}`;
 }
 
 module.exports = {
@@ -180,5 +184,6 @@ module.exports = {
   formatPrice,
   parseChart,
   parseNewsRss,
+  postTitle,
   stockPostSlug,
 };

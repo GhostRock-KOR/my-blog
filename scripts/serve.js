@@ -50,12 +50,42 @@ function isTrustedUpdateRequest(request) {
   return !origin || origin === `http://${request.headers.host}`;
 }
 
-let updating = null;
+// 업데이트는 백그라운드 작업으로 돌리고, 브라우저는 상태를 주기적으로 확인한다.
+// 빌드가 겹치지 않도록 한 번에 한 작업만 실행한다.
+function createUpdater(update) {
+  let job = null;
+  let nextId = 1;
 
-// GET은 버튼을 보여줄지 판단하는 용도, POST는 매일주식 글을 만들고 다시 빌드한다.
-function handleUpdateApi(request, response, update) {
+  function start() {
+    job = { id: String(nextId++), status: 'running', startedAt: Date.now() };
+    const current = job;
+    Promise.resolve()
+      .then(() => update())
+      .then((result) => {
+        Object.assign(current, {
+          status: 'done',
+          result: {
+            created: result.created,
+            slug: result.slug,
+            url: `/posts/${encodeURIComponent(result.slug)}/`,
+            warnings: result.warnings ?? [],
+          },
+        });
+      })
+      .catch((error) => Object.assign(current, { status: 'error', error: error.message }));
+    return current;
+  }
+
+  return {
+    get job() { return job; },
+    start,
+  };
+}
+
+// GET은 버튼 표시 여부와 작업 상태 확인, POST는 작업 시작.
+function handleUpdateApi(request, response, updater) {
   if (request.method === 'GET' || request.method === 'HEAD') {
-    sendJson(response, 200, { available: true, running: Boolean(updating) });
+    sendJson(response, 200, { available: true, job: updater.job });
     return;
   }
   if (request.method !== 'POST') {
@@ -67,21 +97,17 @@ function handleUpdateApi(request, response, update) {
     return;
   }
 
-  updating ??= update().finally(() => { updating = null; });
-  updating
-    .then((result) => sendJson(response, 200, {
-      ok: true,
-      created: result.created,
-      slug: result.slug,
-      url: `/posts/${encodeURIComponent(result.slug)}/`,
-      warnings: result.warnings,
-    }))
-    .catch((error) => sendJson(response, 500, { ok: false, error: error.message }));
+  if (updater.job?.status === 'running') {
+    sendJson(response, 409, { ok: false, error: '업데이트가 이미 진행 중입니다.', job: updater.job });
+    return;
+  }
+
+  sendJson(response, 202, { ok: true, job: updater.start() });
 }
 
-function handleRequest(request, response, root, update) {
+function handleRequest(request, response, root, updater) {
   if (request.url.split(/[?#]/)[0] === '/api/update') {
-    handleUpdateApi(request, response, update);
+    handleUpdateApi(request, response, updater);
     return;
   }
 
@@ -133,7 +159,8 @@ function handleRequest(request, response, root, update) {
 }
 
 function createServer(root = DIST, update = updateStocks) {
-  return http.createServer((request, response) => handleRequest(request, response, root, update));
+  const updater = createUpdater(update);
+  return http.createServer((request, response) => handleRequest(request, response, root, updater));
 }
 
 if (require.main === module) {

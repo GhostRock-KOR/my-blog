@@ -6,6 +6,7 @@
   if (!button || !window.fetch) return;
 
   var ENDPOINT = '/api/update';
+  var POLL_MS = 1000;
   var label = button.textContent;
 
   function setStatus(message) {
@@ -18,12 +19,46 @@
     button.textContent = busy ? '업데이트 중…' : label;
   }
 
-  fetch(ENDPOINT, { cache: 'no-store' })
-    .then(function (response) { return response.ok ? response.json() : null; })
+  function getState() {
+    return fetch(ENDPOINT, { cache: 'no-store' }).then(function (response) {
+      return response.ok ? response.json() : null;
+    });
+  }
+
+  function finish(job) {
+    if (job.status === 'done') {
+      setStatus(job.result.created ? '새 글을 만들었습니다.' : '오늘 글을 갱신했습니다.');
+      window.location.href = job.result.url;
+      return;
+    }
+    setBusy(false);
+    setStatus(job.error);
+    window.alert(job.error);
+  }
+
+  function watch(id) {
+    getState()
+      .then(function (data) {
+        var job = data && data.job;
+        if (!job || job.id !== id) throw new Error('업데이트 상태를 확인할 수 없습니다.');
+        if (job.status === 'running') window.setTimeout(function () { watch(id); }, POLL_MS);
+        else finish(job);
+      })
+      .catch(function (error) {
+        setBusy(false);
+        setStatus(error.message);
+      });
+  }
+
+  getState()
     .then(function (data) {
       if (!data || !data.available) return;
       button.hidden = false;
-      if (data.running) setBusy(true);
+      // 다른 탭에서 시작한 작업이 진행 중이면 이어서 지켜본다.
+      if (data.job && data.job.status === 'running') {
+        setBusy(true);
+        watch(data.job.id);
+      }
     })
     .catch(function () {});
 
@@ -34,14 +69,12 @@
     fetch(ENDPOINT, { method: 'POST', headers: { 'X-Blog-Update': '1' } })
       .then(function (response) {
         return response.json().catch(function () { return {}; }).then(function (data) {
-          if (!response.ok || !data.ok) throw new Error(data.error || '업데이트에 실패했습니다.');
-          return data;
+          if (response.status === 409 && data.job) return data.job;
+          if (!response.ok || !data.ok) throw new Error(data.error || '업데이트를 시작하지 못했습니다.');
+          return data.job;
         });
       })
-      .then(function (data) {
-        setStatus(data.created ? '새 글을 만들었습니다.' : '오늘 글을 갱신했습니다.');
-        window.location.href = data.url;
-      })
+      .then(function (job) { watch(job.id); })
       .catch(function (error) {
         setBusy(false);
         setStatus(error.message);

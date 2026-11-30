@@ -38,28 +38,31 @@ async function collect(stock, nowMs) {
   };
 }
 
-// 오늘(한국 시간) 날짜의 매일주식 글을 만들고 사이트를 다시 빌드한다.
-// 같은 날 다시 실행하면 그날 글을 최신 데이터로 덮어쓴다.
+async function generateGeneral(postDate, now) {
+  const entries = await Promise.all(STOCKS.map((stock) => collect(stock, now.getTime())));
+  const warnings = entries.flatMap((entry) => entry.errors);
+  if (entries.every((entry) => !entry.quote && !entry.news.length)) {
+    throw new Error(`데이터를 하나도 가져오지 못했습니다.\n${warnings.map((e) => `  - ${e}`).join('\n')}`);
+  }
+  return { source: buildStockPost(entries, postDate), warnings };
+}
+
+// 오늘(한국 시간) 날짜의 매일주식(일반) 글을 만들고 사이트를 다시 빌드한다.
+// 하루에 글 하나이며, 같은 날 다시 실행하면 그날 글을 덮어쓴다.
 async function updateStocks(options = {}) {
   const now = options.now ?? new Date();
   const contentDir = options.contentDir ?? path.join(ROOT, 'content', 'posts');
   const postDate = dateInZone(now, 'Asia/Seoul');
-
-  const entries = await Promise.all(STOCKS.map((stock) => collect(stock, now.getTime())));
-  const errors = entries.flatMap((entry) => entry.errors);
-
-  if (entries.every((entry) => !entry.quote && !entry.news.length)) {
-    throw new Error(`데이터를 하나도 가져오지 못했습니다.\n${errors.map((e) => `  - ${e}`).join('\n')}`);
-  }
-
   const slug = stockPostSlug(postDate);
+  const { source, warnings } = await generateGeneral(postDate, now);
+
   const file = path.join(contentDir, `${slug}.md`);
   const existed = fs.existsSync(file);
   fs.mkdirSync(contentDir, { recursive: true });
-  fs.writeFileSync(file, buildStockPost(entries, postDate));
+  fs.writeFileSync(file, source);
 
   const result = build(options.buildOptions);
-  return { slug, file, created: !existed, warnings: errors, posts: result.posts };
+  return { slug, file, created: !existed, warnings, posts: result.posts };
 }
 
 if (require.main === module) {

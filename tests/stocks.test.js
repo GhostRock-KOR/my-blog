@@ -102,7 +102,7 @@ test('매일주식 글은 빌드 가능한 형식이고 뉴스 제목의 마크�
 
   const source = buildStockPost(entries, '2026-11-30');
   const { data, body } = parseFrontmatter(source);
-  assert.equal(data.title, '매일주식 (11월 30일)');
+  assert.equal(data.title, '매일주식(일반) 11월 30일');
   assert.equal(data.date, '2026-11-30');
   assert.deepEqual(data.tags, ['주식', '엔비디아', '삼성전자', 'SK하이닉스']);
 
@@ -114,5 +114,6 @@ test('매일주식 글은 빌드 가능한 형식이고 뉴스 제목의 마크�
   assert.ok(html.includes('+0.80%'));
   assert.ok(html.includes('수집 실패'));
   assert.ok(html.includes('최신 뉴스를 가져오지 못했습니다.'));
-  assert.equal(stockPostSlug('2026-11-30'), '매일주식-2026-11-30');
+  assert.equal(stockPostSlug('2026-11-30'), '매일주식-일반-2026-11-30');
 });
+
