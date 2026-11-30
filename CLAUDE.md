@@ -47,6 +47,11 @@ content/posts/*.md → 프론트매터 분리 → 마크다운을 HTML로 변환
 - **템플릿:** `{{key}}`는 이스케이프하고 `{{{key}}}`는 그대로 삽입한다. 사용자 입력에는 `{{key}}`를 쓴다.
 - **빌드 안전성:** 임시 폴더에 전부 생성한 뒤 `dist/`와 교체하므로, 빌드가 실패해도 기존 결과물은 유지된다.
 
+### 배포
+
+- `main`에 푸시하면 `.github/workflows/deploy.yml`이 테스트·빌드 후 GitHub Pages(`https://ghostrock-kor.github.io/my-blog/`)에 배포한다.
+- 하위 경로 배포라서 `site.config.js`의 `basePath`는 `/my-blog/`다. 저장소 이름이나 배포 경로가 바뀌면 함께 바꾼다. 로컬 미리보기에서는 404 페이지의 홈 링크만 이 경로 때문에 맞지 않는다.
+
 ### 매일주식 자동 업데이트
 
 - Yahoo Finance 일봉과 Google 뉴스 RSS로 글을 만든다. 제목은 `매일주식(일반) M월 D일`, 파일은 `매일주식-일반-YYYY-MM-DD.md`(한국 시간 기준)다. 하루에 글 하나이며, 같은 날 다시 실행하면 그날 글을 덮어쓴다.
